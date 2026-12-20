@@ -43,7 +43,7 @@ heatMapTile now ( ( column, row ), tile ) =
             toFloat tile.cancelledSeconds / toFloat (max 1 tile.seconds)
     in
     rect
-        [ x <| fromFloat <| posixSecToSvg <| posixToSec now - column * Week.Constants.secondsPerColumn
+        [ x <| fromFloat <| posixSecToSvg <| posixToSec now - (column + 1) * Week.Constants.secondsPerColumn
         , y <| fromFloat <| (*) 100 <| toFloat row / toFloat Week.Constants.rows
         , width <| fromFloat <| toFloat Week.Constants.secondsPerColumn / posixToSvgQuotient
         , height <| fromFloat <| (*) 100 <| 1 / toFloat Week.Constants.rows

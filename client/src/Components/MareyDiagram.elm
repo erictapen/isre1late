@@ -116,25 +116,35 @@ tripLines mode distanceMatrix selectedDirection historicSeconds delayDict =
 
         tripLabel : List DelayRecord -> String
         tripLabel delayRecords =
-            case List.head (List.reverse delayRecords) of
-                Just dr ->
-                    "RE1 "
-                        ++ withDefault "" dr.trainNumber
-                        ++ (if dr.cancelled then
-                                " · cancelled"
+            let
+                trainNumber =
+                    withDefault "" <|
+                        List.head <|
+                            filterMap .trainNumber delayRecords
 
-                            else if List.any .cancelled delayRecords then
-                                " · partly cancelled"
+                maxDelay =
+                    withDefault 0 <|
+                        List.maximum <|
+                            map .delay delayRecords
 
-                            else if dr.delay >= 60 then
-                                " · +" ++ fromInt (dr.delay // 60) ++ " min"
+                status =
+                    if not (List.isEmpty delayRecords) && List.all .cancelled delayRecords then
+                        "cancelled"
 
-                            else
-                                " · on time"
-                           )
+                    else if maxDelay >= 60 then
+                        "up to +" ++ fromInt (maxDelay // 60) ++ " min"
 
-                Nothing ->
-                    "RE1"
+                    else
+                        "on time"
+            in
+            String.join " · " <|
+                [ "RE1 " ++ trainNumber, status ]
+                    ++ (if List.any .cancelled delayRecords && status /= "cancelled" then
+                            [ "partly cancelled" ]
+
+                        else
+                            []
+                       )
 
         tripLine : ( TripId, List DelayRecord ) -> Svg Msg
         tripLine ( tripId, delayRecords ) =

@@ -74,6 +74,46 @@ tripLines mode distanceMatrix selectedDirection historicSeconds delayDict =
                 _ ->
                     Nothing
 
+        -- Consecutive points of a trip where it is cancelled
+        cancelledRuns : List DelayRecord -> List (List ( Float, Float ))
+        cancelledRuns delayRecords =
+            let
+                step dr ( current, runs ) =
+                    case ( dr.cancelled, tripD False dr ) of
+                        ( True, Just point ) ->
+                            ( point :: current, runs )
+
+                        _ ->
+                            ( [], closeRun current runs )
+
+                closeRun current runs =
+                    if List.length current > 1 then
+                        List.reverse current :: runs
+
+                    else
+                        runs
+
+                ( last, done ) =
+                    List.foldl step ( [], [] ) delayRecords
+            in
+            closeRun last done
+
+        cancelledPath : List ( Float, Float ) -> Svg Msg
+        cancelledPath points =
+            path
+                [ stroke "hsl(0, 0%, 40%)"
+                , fill "none"
+                , strokeWidth "4px"
+                , SA.strokeDasharray "6 4"
+                , HA.attribute "vector-effect" "non-scaling-stroke"
+                , d <|
+                    "M"
+                        ++ (String.join " L" <|
+                                map (\( x, y ) -> fromFloat x ++ "," ++ fromFloat y) points
+                           )
+                ]
+                []
+
         tripLine : ( TripId, List DelayRecord ) -> Svg Msg
         tripLine ( tripId, delayRecords ) =
             let
@@ -128,6 +168,7 @@ tripLines mode distanceMatrix selectedDirection historicSeconds delayDict =
 
                  -- invisible stroke for clickable area
                  ]
+                    ++ map cancelledPath (cancelledRuns delayRecords)
                     ++ (if mode == Hour then
                             [ path
                                 [ stroke "#00000000"

@@ -7,6 +7,7 @@ module Model exposing
     , DelayPerSecond
     , Direction(..)
     , DistanceMatrix
+    , HeatMapTile
     , InfoState
     , Mode(..)
     , ModeTransition
@@ -558,8 +559,15 @@ type alias DelayPerSecond =
     Int
 
 
+type alias HeatMapTile =
+    { delay : DelayPerSecond
+    , cancelledSeconds : Int
+    , seconds : Int
+    }
+
+
 type alias DelayEventsMatrix =
-    Dict ( Int, Int ) DelayPerSecond
+    Dict ( Int, Int ) HeatMapTile
 
 
 {-| For now these matrices are intended to be used for the week mode
@@ -585,7 +593,24 @@ buildDelayEventsMatrices delayEvents now distanceMatrix =
         updateMatrix dict row de =
             Dict.update
                 ( (nowSec - de.time) // Week.Constants.secondsPerColumn, row )
-                (\i -> Just (Maybe.withDefault 0 i + de.delay * de.duration))
+                (\mt ->
+                    let
+                        t =
+                            Maybe.withDefault { delay = 0, cancelledSeconds = 0, seconds = 0 } mt
+                    in
+                    Just
+                        { delay = t.delay + de.delay * de.duration
+                        , cancelledSeconds =
+                            t.cancelledSeconds
+                                + (if de.cancelled then
+                                    de.duration
+
+                                   else
+                                    0
+                                  )
+                        , seconds = t.seconds + de.duration
+                        }
+                )
                 dict
 
         -- Insert a DelayEvent into either the Westwards or the Eastwards

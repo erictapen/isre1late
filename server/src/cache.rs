@@ -255,6 +255,7 @@ pub fn delay_events_from_delay_record(
                 percentage_segment: old.percentage_segment
                     + ((new.percentage_segment - old.percentage_segment) / 2.0),
                 delay: (old.delay + new.delay) / 2,
+                cancelled: new.cancelled,
             };
 
             result = vec![delay_event];
@@ -304,6 +305,7 @@ pub fn delay_events_from_delay_record(
                 next_station: old.next_station,
                 percentage_segment: percentage_segment1,
                 delay: (old.delay as f64 * ratio) as i64,
+                cancelled: old.cancelled,
             };
             let delay_event2 = DelayEvent {
                 from_id: *old_row_id,
@@ -315,6 +317,7 @@ pub fn delay_events_from_delay_record(
                 next_station: new.next_station,
                 percentage_segment: percentage_segment2,
                 delay: (old.delay as f64 * (1.0 - ratio)) as i64,
+                cancelled: new.cancelled,
             };
 
             result = vec![delay_event1, delay_event2];
@@ -350,6 +353,7 @@ mod tests {
                 next_station: 1,
                 percentage_segment: 0.5,
                 delay: 0,
+                cancelled: false,
             },
         );
 
@@ -365,6 +369,7 @@ mod tests {
                 next_station: 1,
                 percentage_segment: 0.7,
                 delay: 60,
+                cancelled: false,
             },
         );
 
@@ -379,7 +384,8 @@ mod tests {
                 previous_station: 0,
                 next_station: 1,
                 percentage_segment: 0.6,
-                delay: 30
+                delay: 30,
+                cancelled: false,
             }]
         );
 

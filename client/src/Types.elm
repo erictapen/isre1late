@@ -24,6 +24,7 @@ import Json.Decode as J
         , map2
         , map3
         , map5
+        , map6
         , maybe
         , nullable
         , string
@@ -46,6 +47,7 @@ type alias DelayRecord =
     , nextStation : StationId
     , percentageSegment : Float
     , delay : Int
+    , cancelled : Bool
     }
 
 
@@ -54,12 +56,13 @@ decodeDelayRecord =
     map2 Tuple.pair
         (field "trip_id" string)
     <|
-        map5 DelayRecord
+        map6 DelayRecord
             (J.map ((*) 1000 >> millisToPosix) <| field "time" int)
             (field "previous_station" int)
             (field "next_station" int)
             (field "percentage_segment" float)
             (field "delay" int)
+            (J.oneOf [ field "cancelled" J.bool, J.succeed False ])
 
 
 type alias DelayEvent =
@@ -72,6 +75,7 @@ type alias DelayEvent =
     , next_station : Int
     , percentage_segment : Float
     , delay : Int
+    , cancelled : Bool
     }
 
 
@@ -92,6 +96,7 @@ decodeDelayEvent =
         |> required "next_station" int
         |> required "percentage_segment" float
         |> required "delay" int
+        |> optional "cancelled" J.bool False
 
 
 type alias Stopover =

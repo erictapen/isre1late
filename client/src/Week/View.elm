@@ -8,7 +8,7 @@ import Components.DiagramLines exposing (stationLines)
 import Dict
 import Html exposing (Html, div)
 import List exposing (map)
-import Model exposing (DelayEventsMatrix, DelayPerSecond, DistanceMatrix)
+import Model exposing (DelayEventsMatrix, DistanceMatrix, HeatMapTile)
 import Msg exposing (Msg(..))
 import String exposing (fromFloat, fromInt)
 import Svg as S exposing (Svg, g, rect)
@@ -31,16 +31,35 @@ colorValue i =
     "hsl(0, 100%, " ++ fromInt lightness ++ "%)"
 
 
-heatMapTile : Posix -> ( ( Int, Int ), DelayPerSecond ) -> Svg Msg
-heatMapTile now ( ( column, row ), delayPerSecond ) =
+cancelledColorValue : Float -> String
+cancelledColorValue share =
+    "hsl(0, 0%, " ++ fromInt (round (80 - 55 * share)) ++ "%)"
+
+
+heatMapTile : Posix -> ( ( Int, Int ), HeatMapTile ) -> Svg Msg
+heatMapTile now ( ( column, row ), tile ) =
+    let
+        cancelledShare =
+            toFloat tile.cancelledSeconds / toFloat (max 1 tile.seconds)
+    in
     rect
         [ x <| fromFloat <| posixSecToSvg <| posixToSec now - column * Week.Constants.secondsPerColumn
         , y <| fromFloat <| (*) 100 <| toFloat row / toFloat Week.Constants.rows
         , width <| fromFloat <| toFloat Week.Constants.secondsPerColumn / posixToSvgQuotient
         , height <| fromFloat <| (*) 100 <| 1 / toFloat Week.Constants.rows
         , stroke "none"
-        , fill <| colorValue delayPerSecond
-        , title <| fromInt <| delayPerSecond
+        , fill <|
+            if tile.cancelledSeconds > 0 then
+                cancelledColorValue cancelledShare
+
+            else
+                colorValue tile.delay
+        , title <|
+            if tile.cancelledSeconds > 0 then
+                "cancelled: " ++ fromInt (round (100 * cancelledShare)) ++ "%"
+
+            else
+                fromInt tile.delay
         ]
         []
 

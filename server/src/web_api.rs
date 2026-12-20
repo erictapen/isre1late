@@ -38,6 +38,7 @@ async fn load_delay_events(
                 delay_events::next_station,
                 delay_events::percentage_segment,
                 delay_events::delay,
+                delay_events::cancelled,
             ))
             .filter(delay_events::time.gt(from))
             .load::<DelayEvent>(db)

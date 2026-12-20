@@ -1,0 +1,2 @@
+ALTER TABLE delay_records ADD COLUMN cancelled BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE delay_events ADD COLUMN cancelled BOOLEAN NOT NULL DEFAULT false;

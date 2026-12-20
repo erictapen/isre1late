@@ -87,6 +87,8 @@ pub struct Trip {
     pub stopovers: Vec<TripStopover>,
     pub departureDelay: Option<i64>,
     pub arrivalDelay: Option<i64>,
+    #[serde(default)]
+    pub cancelled: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -114,6 +116,8 @@ pub struct TripStopover {
     #[serde(with = "time::serde::rfc3339::option")]
     pub plannedDeparture: Option<OffsetDateTime>,
     pub departureDelay: Option<i64>,
+    #[serde(default)]
+    pub cancelled: bool,
 }
 
 #[serde_as]

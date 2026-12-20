@@ -371,3 +371,6 @@ body {
   box-sizing: border-box;
 }
 
+#trip-paths > g:hover .trip-line {
+  stroke-width: 3px;
+}

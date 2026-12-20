@@ -192,7 +192,8 @@ tripLines mode distanceMatrix selectedDirection historicSeconds delayDict =
 
                  -- black stroke for the intended time
                  , path
-                    [ stroke "black"
+                    [ SA.class "trip-line"
+                    , stroke "black"
                     , fill "none"
                     , strokeWidth "1px"
                     , HA.attribute "vector-effect" "non-scaling-stroke"
@@ -204,14 +205,16 @@ tripLines mode distanceMatrix selectedDirection historicSeconds delayDict =
                  ]
                     ++ map cancelledPath (cancelledRuns delayRecords)
                     ++ [ path
-                            [ stroke "#00000000"
+                            [ stroke "black"
+                            , SA.strokeOpacity "0"
+                            , SA.pointerEvents "stroke"
                             , fill "none"
                             , strokeWidth
                                 (if mode == Hour then
                                     "30px"
 
                                  else
-                                    "10px"
+                                    "16px"
                                 )
                             , HA.attribute "vector-effect" "non-scaling-stroke"
                             , d intendedPath

@@ -42,6 +42,7 @@ pub struct DelayRecordWithID {
     pub percentage_segment: f64,
     pub delay: i64,
     pub cancelled: bool,
+    pub train_number: Option<String>,
 }
 
 #[derive(Queryable, Insertable, Serialize, Debug, Clone, PartialEq)]
@@ -55,6 +56,7 @@ pub struct DelayRecord {
     pub percentage_segment: f64,
     pub delay: i64,
     pub cancelled: bool,
+    pub train_number: Option<String>,
 }
 
 impl DelayRecord {
@@ -100,6 +102,7 @@ impl From<DelayRecordWithID> for DelayRecord {
             percentage_segment: item.percentage_segment,
             delay: item.delay,
             cancelled: item.cancelled,
+            train_number: item.train_number,
         }
     }
 }
@@ -129,6 +132,7 @@ pub fn delay_record_from_trip_overview(
         }
     };
     let trip = to.trip;
+    let train_number = trip.line.as_ref().and_then(|l| l.fahrtNr.clone());
 
     let mut previous_station = None;
     let mut next_station = None;
@@ -208,6 +212,7 @@ pub fn delay_record_from_trip_overview(
             percentage_segment,
             delay: delay.unwrap_or(0),
             cancelled: trip.cancelled || previous_cancelled || next_cancelled,
+            train_number,
         })
     } else {
         None

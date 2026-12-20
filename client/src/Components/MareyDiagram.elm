@@ -114,6 +114,28 @@ tripLines mode distanceMatrix selectedDirection historicSeconds delayDict =
                 ]
                 []
 
+        tripLabel : List DelayRecord -> String
+        tripLabel delayRecords =
+            case List.head (List.reverse delayRecords) of
+                Just dr ->
+                    "RE1 "
+                        ++ withDefault "" dr.trainNumber
+                        ++ (if dr.cancelled then
+                                " · cancelled"
+
+                            else if List.any .cancelled delayRecords then
+                                " · partly cancelled"
+
+                            else if dr.delay >= 60 then
+                                " · +" ++ fromInt (dr.delay // 60) ++ " min"
+
+                            else
+                                " · on time"
+                           )
+
+                Nothing ->
+                    "RE1"
+
         tripLine : ( TripId, List DelayRecord ) -> Svg Msg
         tripLine ( tripId, delayRecords ) =
             let
@@ -132,11 +154,13 @@ tripLines mode distanceMatrix selectedDirection historicSeconds delayDict =
                            )
             in
             g
-                [ SA.title tripId
-                , SA.id tripId
+                [ SA.id tripId
                 ]
-                ([ -- The red area for delay
-                   path
+                ([ S.title []
+                    [ S.text (tripLabel delayRecords) ]
+
+                 -- The red area for delay
+                 , path
                     [ stroke "none"
 
                     -- red for delay
@@ -169,20 +193,21 @@ tripLines mode distanceMatrix selectedDirection historicSeconds delayDict =
                  -- invisible stroke for clickable area
                  ]
                     ++ map cancelledPath (cancelledRuns delayRecords)
-                    ++ (if mode == Hour then
-                            [ path
-                                [ stroke "#00000000"
-                                , fill "none"
-                                , strokeWidth "30px"
-                                , HA.attribute "vector-effect" "non-scaling-stroke"
-                                , d intendedPath
-                                ]
-                                []
-                            ]
+                    ++ [ path
+                            [ stroke "#00000000"
+                            , fill "none"
+                            , strokeWidth
+                                (if mode == Hour then
+                                    "30px"
 
-                        else
+                                 else
+                                    "10px"
+                                )
+                            , HA.attribute "vector-effect" "non-scaling-stroke"
+                            , d intendedPath
+                            ]
                             []
-                       )
+                       ]
                 )
     in
     g [ id "trip-paths" ] <| map tripLine <| Dict.toList delayDict

@@ -12,7 +12,7 @@ import Model exposing (DelayEventsMatrix, DistanceMatrix, HeatMapTile)
 import Msg exposing (Msg(..))
 import String exposing (fromFloat, fromInt)
 import Svg as S exposing (Svg, g, rect)
-import Svg.Attributes as SA exposing (fill, height, stroke, title, width, x, y)
+import Svg.Attributes as SA exposing (fill, height, stroke, width, x, y)
 import Time exposing (Posix)
 import Utils exposing (posixSecToSvg, posixToSec, posixToSvgQuotient)
 import Week.Constants
@@ -54,14 +54,20 @@ heatMapTile now ( ( column, row ), tile ) =
 
             else
                 colorValue tile.delay
-        , title <|
-            if tile.cancelledSeconds > 0 then
-                "cancelled: " ++ fromInt (round (100 * cancelledShare)) ++ "%"
-
-            else
-                fromInt tile.delay
         ]
-        []
+        [ S.title []
+            [ S.text <|
+                "avg. delay: "
+                    ++ fromInt (round (toFloat tile.delay / toFloat (max 1 tile.seconds) / 60))
+                    ++ " min"
+                    ++ (if tile.cancelledSeconds > 0 then
+                            ", cancelled: " ++ fromInt (round (100 * cancelledShare)) ++ "%"
+
+                        else
+                            ""
+                       )
+            ]
+        ]
 
 
 view : Int -> DistanceMatrix -> Posix -> Maybe DelayEventsMatrix -> List (Svg Msg)

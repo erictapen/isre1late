@@ -354,6 +354,7 @@ mod tests {
                 percentage_segment: 0.5,
                 delay: 0,
                 cancelled: false,
+                train_number: None,
             },
         );
 
@@ -370,6 +371,7 @@ mod tests {
                 percentage_segment: 0.7,
                 delay: 60,
                 cancelled: false,
+                train_number: None,
             },
         );
 

@@ -27,6 +27,7 @@ diesel::table! {
         percentage_segment -> Float8,
         delay -> Int8,
         cancelled -> Bool,
+        train_number -> Nullable<Text>,
     }
 }
 

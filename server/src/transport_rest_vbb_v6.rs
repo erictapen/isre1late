@@ -89,6 +89,14 @@ pub struct Trip {
     pub arrivalDelay: Option<i64>,
     #[serde(default)]
     pub cancelled: bool,
+    #[serde(default)]
+    pub line: Option<TripLine>,
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct TripLine {
+    #[serde(default)]
+    pub fahrtNr: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Debug)]

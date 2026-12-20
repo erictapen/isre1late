@@ -374,7 +374,7 @@ stations =
         , important = False
         }
       )
-    , ( 900310003
+    , ( 900310031
       , { name = "Grünheide, Fangschleuse Bhf"
         , shortName = "Fangschleuse"
         , important = False
@@ -532,13 +532,23 @@ stationNames =
     Dict.fromList stations
 
 
+canonicalStationId : StationId -> StationId
+canonicalStationId sid =
+    -- Fangschleuse moved to a new station in September 2026, which has a new ID.
+    if sid == 900310003 then
+        900310031
+
+    else
+        sid
+
+
 {-| Place a train going inbetween two stations in the y axis of the entire diagram.
 Result contains the y axis value (between 0 and 1), the direction the train
 must be going in and wether it skips any stations on its path.
 -}
 trainPos : DistanceMatrix -> StationId -> StationId -> Float -> Maybe ( Float, Direction, Bool )
 trainPos distanceMatrix from to percentageSegment =
-    case Dict.get ( from, to ) distanceMatrix of
+    case Dict.get ( canonicalStationId from, canonicalStationId to ) distanceMatrix of
         Just { start, end, direction, skipsStations } ->
             Just
                 ( case direction of

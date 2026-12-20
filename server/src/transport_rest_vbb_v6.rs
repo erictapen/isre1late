@@ -122,4 +122,43 @@ pub struct TripStop {
     pub name: String,
     #[serde_as(as = "DisplayFromStr")]
     pub id: i64,
+    #[serde(rename = "stationDHID", default)]
+    pub station_dhid: Option<String>,
+}
+
+impl TripStop {
+    /// Station ID taken from the DHID, e.g. "de:12069:900220249:1:50" -> 900220249.
+    pub fn station_id(&self) -> i64 {
+        station_id_from(self.id, self.station_dhid.as_deref())
+    }
+}
+
+pub fn station_id_from(id: i64, station_dhid: Option<&str>) -> i64 {
+    station_dhid
+        .and_then(|dhid| dhid.split(':').nth(2))
+        .filter(|part| part.len() == 9 && part.starts_with("900"))
+        .and_then(|part| part.parse().ok())
+        .unwrap_or(id)
+}
+
+#[cfg(test)]
+mod station_id_tests {
+    use super::station_id_from;
+
+    #[test]
+    fn station_id() {
+        assert_eq!(
+            station_id_from(300823001, Some("de:12069:900220249:1:50")),
+            900220249
+        );
+        assert_eq!(
+            station_id_from(300823001, Some("de:12069:900220249")),
+            900220249
+        );
+        assert_eq!(
+            station_id_from(900550094, Some("de:15003:8010224")),
+            900550094
+        );
+        assert_eq!(station_id_from(900550094, None), 900550094);
+    }
 }

@@ -83,7 +83,7 @@ async fn trip(conn: DbConn, trip_id: String) -> Result<Json<Vec<Stopover>>, Stat
                 let mut stopovers = Vec::new();
                 for so in trip.stopovers {
                     stopovers.push(Stopover {
-                        stop: so.stop.id,
+                        stop: so.stop.station_id(),
                         planned_arrival: so.plannedArrival,
                         arrival_delay: so.arrivalDelay,
                         planned_departure: so.plannedDeparture,

@@ -141,10 +141,10 @@ pub fn delay_record_from_trip_overview(
             .plannedDeparture
             .map_or(false, |d| current_time > d)
         {
-            previous_station = Some(stopover.stop.id);
+            previous_station = Some(stopover.stop.station_id());
             previous_departure = stopover.plannedDeparture;
         } else if stopover.plannedArrival.map_or(false, |a| current_time < a) {
-            next_station = Some(stopover.stop.id);
+            next_station = Some(stopover.stop.station_id());
             next_arrival = stopover.plannedArrival;
             delay = stopover.arrivalDelay;
 
@@ -161,7 +161,7 @@ pub fn delay_record_from_trip_overview(
         }
         // Train should be waiting in the next_station currently
         else {
-            next_station = Some(stopover.stop.id);
+            next_station = Some(stopover.stop.station_id());
             delay = stopover.departureDelay;
             percentage_segment = 1.0;
             break;

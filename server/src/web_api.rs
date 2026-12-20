@@ -38,6 +38,7 @@ async fn load_delay_events(
                 delay_events::next_station,
                 delay_events::percentage_segment,
                 delay_events::delay,
+                delay_events::cancelled,
             ))
             .filter(delay_events::time.gt(from))
             .load::<DelayEvent>(db)
@@ -83,7 +84,7 @@ async fn trip(conn: DbConn, trip_id: String) -> Result<Json<Vec<Stopover>>, Stat
                 let mut stopovers = Vec::new();
                 for so in trip.stopovers {
                     stopovers.push(Stopover {
-                        stop: so.stop.id,
+                        stop: so.stop.station_id(),
                         planned_arrival: so.plannedArrival,
                         arrival_delay: so.arrivalDelay,
                         planned_departure: so.plannedDeparture,

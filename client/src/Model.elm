@@ -7,6 +7,7 @@ module Model exposing
     , DelayPerSecond
     , Direction(..)
     , DistanceMatrix
+    , HeatMapTile
     , InfoState
     , Mode(..)
     , ModeTransition
@@ -373,7 +374,7 @@ stations =
         , important = False
         }
       )
-    , ( 900310003
+    , ( 900310031
       , { name = "Grünheide, Fangschleuse Bhf"
         , shortName = "Fangschleuse"
         , important = False
@@ -531,13 +532,23 @@ stationNames =
     Dict.fromList stations
 
 
+canonicalStationId : StationId -> StationId
+canonicalStationId sid =
+    -- Fangschleuse moved to a new station in September 2026, which has a new ID.
+    if sid == 900310003 then
+        900310031
+
+    else
+        sid
+
+
 {-| Place a train going inbetween two stations in the y axis of the entire diagram.
 Result contains the y axis value (between 0 and 1), the direction the train
 must be going in and wether it skips any stations on its path.
 -}
 trainPos : DistanceMatrix -> StationId -> StationId -> Float -> Maybe ( Float, Direction, Bool )
 trainPos distanceMatrix from to percentageSegment =
-    case Dict.get ( from, to ) distanceMatrix of
+    case Dict.get ( canonicalStationId from, canonicalStationId to ) distanceMatrix of
         Just { start, end, direction, skipsStations } ->
             Just
                 ( case direction of
@@ -558,8 +569,15 @@ type alias DelayPerSecond =
     Int
 
 
+type alias HeatMapTile =
+    { delay : DelayPerSecond
+    , cancelledSeconds : Int
+    , seconds : Int
+    }
+
+
 type alias DelayEventsMatrix =
-    Dict ( Int, Int ) DelayPerSecond
+    Dict ( Int, Int ) HeatMapTile
 
 
 {-| For now these matrices are intended to be used for the week mode
@@ -585,7 +603,24 @@ buildDelayEventsMatrices delayEvents now distanceMatrix =
         updateMatrix dict row de =
             Dict.update
                 ( (nowSec - de.time) // Week.Constants.secondsPerColumn, row )
-                (\i -> Just (Maybe.withDefault 0 i + de.delay * de.duration))
+                (\mt ->
+                    let
+                        t =
+                            Maybe.withDefault { delay = 0, cancelledSeconds = 0, seconds = 0 } mt
+                    in
+                    Just
+                        { delay = t.delay + de.delay * de.duration
+                        , cancelledSeconds =
+                            t.cancelledSeconds
+                                + (if de.cancelled then
+                                    de.duration
+
+                                   else
+                                    0
+                                  )
+                        , seconds = t.seconds + de.duration
+                        }
+                )
                 dict
 
         -- Insert a DelayEvent into either the Westwards or the Eastwards

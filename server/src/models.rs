@@ -41,6 +41,8 @@ pub struct DelayRecordWithID {
     pub next_station: i64,
     pub percentage_segment: f64,
     pub delay: i64,
+    pub cancelled: bool,
+    pub train_number: Option<String>,
 }
 
 #[derive(Queryable, Insertable, Serialize, Debug, Clone, PartialEq)]
@@ -53,6 +55,8 @@ pub struct DelayRecord {
     pub next_station: i64,
     pub percentage_segment: f64,
     pub delay: i64,
+    pub cancelled: bool,
+    pub train_number: Option<String>,
 }
 
 impl DelayRecord {
@@ -72,6 +76,7 @@ impl DelayRecord {
             None => Some(None),
             Some(latest_dr) => {
                 if self.delay == latest_dr.delay
+                    && self.cancelled == latest_dr.cancelled
                     && self.previous_station == latest_dr.previous_station
                     && self.next_station == latest_dr.next_station
                 {
@@ -96,6 +101,8 @@ impl From<DelayRecordWithID> for DelayRecord {
             next_station: item.next_station,
             percentage_segment: item.percentage_segment,
             delay: item.delay,
+            cancelled: item.cancelled,
+            train_number: item.train_number,
         }
     }
 }
@@ -125,9 +132,13 @@ pub fn delay_record_from_trip_overview(
         }
     };
     let trip = to.trip;
+    let train_number = trip.line.as_ref().and_then(|l| l.fahrtNr.clone());
 
     let mut previous_station = None;
     let mut next_station = None;
+
+    let mut previous_cancelled = false;
+    let mut next_cancelled = false;
 
     let mut previous_departure = None;
     let mut next_arrival = None;
@@ -141,10 +152,12 @@ pub fn delay_record_from_trip_overview(
             .plannedDeparture
             .map_or(false, |d| current_time > d)
         {
-            previous_station = Some(stopover.stop.id);
+            previous_station = Some(stopover.stop.station_id());
+            previous_cancelled = stopover.cancelled;
             previous_departure = stopover.plannedDeparture;
         } else if stopover.plannedArrival.map_or(false, |a| current_time < a) {
-            next_station = Some(stopover.stop.id);
+            next_station = Some(stopover.stop.station_id());
+            next_cancelled = stopover.cancelled;
             next_arrival = stopover.plannedArrival;
             delay = stopover.arrivalDelay;
 
@@ -161,7 +174,8 @@ pub fn delay_record_from_trip_overview(
         }
         // Train should be waiting in the next_station currently
         else {
-            next_station = Some(stopover.stop.id);
+            next_station = Some(stopover.stop.station_id());
+            next_cancelled = stopover.cancelled;
             delay = stopover.departureDelay;
             percentage_segment = 1.0;
             break;
@@ -197,6 +211,8 @@ pub fn delay_record_from_trip_overview(
             next_station,
             percentage_segment,
             delay: delay.unwrap_or(0),
+            cancelled: trip.cancelled || previous_cancelled || next_cancelled,
+            train_number,
         })
     } else {
         None
@@ -218,6 +234,7 @@ pub struct DelayEvent {
     pub next_station: i64,
     pub percentage_segment: f64,
     pub delay: i64,
+    pub cancelled: bool,
 }
 
 /// Serialization of a trip intended for the webclient
@@ -230,4 +247,49 @@ pub struct Stopover {
     #[serde(with = "time::serde::timestamp::option")]
     pub planned_departure: Option<OffsetDateTime>,
     pub departure_delay: Option<i64>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::delay_record_from_trip_overview;
+    use time::macros::datetime;
+
+    fn trip_json(cancel_from: usize) -> String {
+        let stops = [
+            (900550073, "2026-12-20T17:17:00+01:00"),
+            (900550078, "2026-12-20T17:25:00+01:00"),
+            (900550062, "2026-12-20T17:32:00+01:00"),
+        ];
+        let stopovers: Vec<String> = stops
+            .iter()
+            .enumerate()
+            .map(|(i, (id, t))| {
+                format!(
+                    r#"{{"stop": {{"name": "s{i}", "id": "{id}"}}, "plannedArrival": "{t}", "arrivalDelay": null, "plannedDeparture": "{t}", "departureDelay": null, "cancelled": {}}}"#,
+                    i >= cancel_from
+                )
+            })
+            .collect();
+        format!(
+            r#"{{"trip": {{"id": "t1", "origin": {{"name": "a"}}, "destination": {{"name": "b"}}, "departure": null, "plannedDeparture": "2026-12-20T17:17:00+01:00", "currentLocation": null, "departureDelay": null, "arrivalDelay": null, "stopovers": [{}]}}, "realtimeDataUpdatedAt": null}}"#,
+            stopovers.join(",")
+        )
+    }
+
+    #[test]
+    fn cancelled_segment() {
+        let now = datetime!(2026-12-20 17:20 +01:00);
+
+        let to = serde_json::from_str(&trip_json(1)).unwrap();
+        let dr = delay_record_from_trip_overview(to, 1, now).unwrap();
+        assert_eq!(
+            (dr.previous_station, dr.next_station),
+            (900550073, 900550078)
+        );
+        assert!(dr.cancelled);
+
+        let to = serde_json::from_str(&trip_json(3)).unwrap();
+        let dr = delay_record_from_trip_overview(to, 1, now).unwrap();
+        assert!(!dr.cancelled);
+    }
 }

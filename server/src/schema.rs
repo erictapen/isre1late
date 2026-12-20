@@ -12,6 +12,7 @@ diesel::table! {
         next_station -> Int8,
         percentage_segment -> Float8,
         delay -> Int8,
+        cancelled -> Bool,
     }
 }
 
@@ -25,6 +26,8 @@ diesel::table! {
         next_station -> Int8,
         percentage_segment -> Float8,
         delay -> Int8,
+        cancelled -> Bool,
+        train_number -> Nullable<Text>,
     }
 }
 

@@ -37,6 +37,11 @@ bytefmt = "*"
 # https://github.com/NixOS/nixpkgs/pull/359659#issuecomment-2661028035
 pq-sys = { version = "*", features = [ "pkg-config" ] }
 
+# Only needed indirectly, but 0.1.93 changed how an elided lifetime in an argument is desugared,
+# so it no longer matches the Handler impls that rocket 0.5.4 hand-writes to imitate that
+# desugaring. The result is E0195 inside rocket itself. 0.1.92 is the last version that works.
+async-trait = "<0.1.93"
+
 [dependencies.bus]
 version = "*"
 git = "https://github.com/agausmann/bus"

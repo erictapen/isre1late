@@ -16,26 +16,19 @@ use time::OffsetDateTime;
 
 const TRIPS_PATH: &str = "/trips";
 
-fn fetch_json_and_store_in_db(
-    db: &mut PgConnection,
-    url: String,
-    fetched_at: OffsetDateTime,
-) -> Result<(i64, String), Box<dyn Error>> {
-    use crate::schema::fetched_json;
+fn fetch_json(url: String) -> Result<String, Box<dyn Error>> {
+    Ok(reqwest::blocking::get(url)?.text()?)
+}
 
-    let response_text = reqwest::blocking::get(url.clone())?.text()?;
-    let fetched_json = FetchedJson {
-        fetched_at,
-        url,
-        body: response_text.clone(),
-    };
-    match &diesel::insert_into(fetched_json::table)
-        .values(&fetched_json)
-        .get_results::<SelectFetchedJson>(db)?[..]
-    {
-        [sfj] => Ok((sfj.id, response_text)),
-        _ => Err("Invalid amount of rows returned".into()),
-    }
+/// Draws the next delay_records.fetched_json_id. It used to be the id of the fetched_json row a
+/// delay record was derived from, now it comes from that column's own sequence.
+fn next_delay_record_id(db: &mut PgConnection) -> Result<i64, Box<dyn Error>> {
+    use diesel::sql_types::BigInt;
+
+    Ok(diesel::select(diesel::dsl::sql::<BigInt>(
+        "nextval(pg_get_serial_sequence('delay_records', 'fetched_json_id'))",
+    ))
+    .get_result::<i64>(db)?)
 }
 
 fn hafas_base_url() -> String {
@@ -67,9 +60,8 @@ pub fn crawler(
                 "{}{TRIPS_PATH}?lineName=RE1&operatorNames=ODEG",
                 hafas_base_url()
             );
-            let fetched_at = OffsetDateTime::now_utc();
-            let (_, json) = match fetch_json_and_store_in_db(db, url, fetched_at) {
-                Ok(fj) => fj,
+            let json = match fetch_json(url) {
+                Ok(json) => json,
                 Err(e) => {
                     error!("{}", e);
                     continue;
@@ -98,8 +90,8 @@ pub fn crawler(
             let url = trips_url(&trip.id);
             info!("Fetching trip data from {}", url);
             let fetched_at = OffsetDateTime::now_utc();
-            let (row_id, json) = match fetch_json_and_store_in_db(db, url, fetched_at) {
-                Ok(fj) => fj,
+            let json = match fetch_json(url) {
+                Ok(json) => json,
                 Err(e) => {
                     error!("{}", e);
                     continue;
@@ -113,6 +105,14 @@ pub fn crawler(
                 }
                 Err(e) => {
                     error!("Failed to deserialize trip overview: {}", e);
+                    continue;
+                }
+            };
+
+            let row_id = match next_delay_record_id(db) {
+                Ok(row_id) => row_id,
+                Err(e) => {
+                    error!("{}", e);
                     continue;
                 }
             };

@@ -11,23 +11,6 @@ use serde::Serialize;
 use std::collections::HashMap;
 use time::OffsetDateTime;
 
-#[derive(Queryable, Insertable)]
-#[diesel(table_name = fetched_json)]
-pub struct SelectFetchedJson {
-    pub id: i64,
-    pub fetched_at: OffsetDateTime,
-    pub url: String,
-    pub body: String,
-}
-
-#[derive(Queryable, Insertable, QueryableByName)]
-#[diesel(table_name = fetched_json)]
-pub struct FetchedJson {
-    pub fetched_at: OffsetDateTime,
-    pub url: String,
-    pub body: String,
-}
-
 /// Don't take any assumptions about this struct's id field!
 #[derive(Queryable, Insertable, Serialize, Debug, Clone)]
 #[diesel(table_name = delay_records)]
@@ -106,8 +89,8 @@ impl From<DelayRecordWithID> for DelayRecord {
 ///
 /// # Arguments
 ///
-/// * `fetched_at` - TripOverviews don't always provide a datetime, so we need a fallback which
-/// should be used from the fetched_at field from the database.
+/// * `fetched_at` - TripOverviews don't always provide a datetime, so we need a fallback, which is
+/// the time the crawler received the response.
 pub fn delay_record_from_trip_overview(
     to: TripOverview,
     fetched_json_id: i64,
@@ -218,16 +201,4 @@ pub struct DelayEvent {
     pub next_station: i64,
     pub percentage_segment: f64,
     pub delay: i64,
-}
-
-/// Serialization of a trip intended for the webclient
-#[derive(Serialize, Debug, Clone, PartialEq)]
-pub struct Stopover {
-    pub stop: i64,
-    #[serde(with = "time::serde::timestamp::option")]
-    pub planned_arrival: Option<OffsetDateTime>,
-    pub arrival_delay: Option<i64>,
-    #[serde(with = "time::serde::timestamp::option")]
-    pub planned_departure: Option<OffsetDateTime>,
-    pub departure_delay: Option<i64>,
 }

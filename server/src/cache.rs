@@ -14,7 +14,6 @@ use num_format::{Locale, ToFormattedString};
 use std::collections::HashMap;
 use std::error::Error;
 use time::Duration;
-use time::OffsetDateTime;
 
 /// Cache state that we don't save in db but generate on each startup.
 /// Nothing too expensive should get in here, in order to preserve fast startup times.
@@ -27,9 +26,8 @@ pub struct CacheState {
 /// The return object CacheState is then used by the crawler.
 pub fn update_caches(
     db1: &mut PgConnection,
-    mut db2: PgConnection,
+    db2: PgConnection,
 ) -> Result<CacheState, Box<dyn Error>> {
-    update_delay_records(db1, &mut db2)?;
     let trip_id_map = update_delay_events(db1, db2)?;
     let usage: u64 = trip_id_map.dynamic_usage().try_into().unwrap();
     info!(
@@ -38,108 +36,6 @@ pub fn update_caches(
         bytefmt::format(usage)
     );
     Ok(CacheState { trip_id_map })
-}
-
-pub fn update_delay_records(
-    db1: &mut PgConnection,
-    db2: &mut PgConnection,
-) -> Result<(), Box<dyn Error>> {
-    use crate::models::delay_record_from_trip_overview;
-    use crate::schema::delay_records;
-    use crate::schema::fetched_json;
-    use diesel::pg::PgRowByRowLoadingMode;
-    use diesel::QueryDsl;
-    use diesel::{ExpressionMethods, RunQueryDsl};
-    use std::sync::mpsc::channel;
-    use threadpool::ThreadPool;
-
-    let bodies_count: i64 = fetched_json::dsl::fetched_json.count().get_result(db1)?;
-
-    let latest_fetched_json_id: i64 = *delay_records::dsl::delay_records
-        .select(delay_records::fetched_json_id)
-        .order(delay_records::fetched_json_id.desc())
-        .limit(1)
-        .load::<i64>(db1)?
-        .first()
-        .unwrap_or(&0);
-
-    let todo = u64::try_from(bodies_count - latest_fetched_json_id).unwrap_or(0);
-
-    if todo == 0 {
-        return Ok(());
-    }
-
-    info!(
-        "Generating DelayRecord's from {} json blobs for delay_records table.",
-        todo.to_formatted_string(&Locale::en)
-    );
-
-    let progress_bar = ProgressBar::new(todo);
-    progress_bar.set_style(progress_style());
-
-    let fetched_json_iter = fetched_json::dsl::fetched_json
-        .select((
-            fetched_json::id,
-            fetched_json::fetched_at,
-            fetched_json::body,
-        ))
-        .filter(fetched_json::id.gt(latest_fetched_json_id))
-        .then_order_by(fetched_json::id.asc())
-        .load_iter::<(i64, OffsetDateTime, String), PgRowByRowLoadingMode>(db1)?;
-
-    const MAX_QUEUED_COUNT: usize = 1024 * 1024 * 16;
-
-    let thread_count = std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get);
-    let pool = ThreadPool::new(thread_count);
-
-    let (tx, rx) = channel();
-
-    for select_result in fetched_json_iter {
-        if pool.queued_count() < MAX_QUEUED_COUNT {
-            let (row_id, fetched_at, json_body) = select_result?;
-            let tx = tx.clone();
-            pool.execute(move || {
-                if let Ok(trip_overview) = serde_json::from_str(&json_body) {
-                    if let Some(dr) =
-                        delay_record_from_trip_overview(trip_overview, row_id, fetched_at)
-                    {
-                        tx.send(dr).expect("Can't send DelayRecord through channel");
-                    }
-                }
-            });
-        } else {
-            std::thread::sleep(std::time::Duration::from_millis(200));
-        }
-        progress_bar.inc(1);
-    }
-    pool.join();
-
-    progress_bar.finish();
-
-    drop(tx);
-
-    let delay_records = rx.iter().collect::<Vec<DelayRecord>>();
-
-    info!(
-        "Inserting {} DelayRecord's into delay_records table.",
-        &delay_records.len().to_formatted_string(&Locale::en)
-    );
-
-    let progress_bar = ProgressBar::new(delay_records.len() as u64);
-    progress_bar.set_style(progress_style());
-
-    // PostgreSQL doesn't allow more than 65535 parameters per statement
-    let chunk_size = 1024;
-    for dr_chunk in delay_records.chunks(chunk_size) {
-        diesel::insert_into(delay_records::table)
-            .values(dr_chunk)
-            .execute(db2)?;
-        progress_bar.inc(chunk_size as u64);
-    }
-
-    progress_bar.finish();
-
-    Ok(())
 }
 
 pub fn update_delay_events(
@@ -218,7 +114,7 @@ pub fn update_delay_events(
     Ok(trip_id_map)
 }
 
-/// Creates zero, one or two delay events from two rows (datapoints) from the fetched_json table.
+/// Creates zero, one or two delay events from two rows (datapoints) from the delay_records table.
 /// One, if the two datapoints happened in the same track segment.
 /// Two, if the train changed the track segment to an adjacent track segment.
 /// Zero, if nothing of the above applies.

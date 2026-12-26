@@ -28,15 +28,4 @@ diesel::table! {
     }
 }
 
-diesel::table! {
-    fetched_json (id) {
-        id -> Int8,
-        fetched_at -> Timestamptz,
-        url -> Text,
-        body -> Text,
-    }
-}
-
-diesel::joinable!(delay_records -> fetched_json (fetched_json_id));
-
-diesel::allow_tables_to_appear_in_same_query!(delay_events, delay_records, fetched_json,);
+diesel::allow_tables_to_appear_in_same_query!(delay_events, delay_records,);
